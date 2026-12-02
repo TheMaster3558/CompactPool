@@ -43,9 +43,14 @@ int main() {
     }
     (void)pool.compact({.maxMoves = 100});
 
-    auto entity = pool.pin(player);
-    entity->health = 50;
-} // The guard releases its pin before the pool is destroyed.
+    {
+        auto entity = pool.pin(player);
+        entity->health = 50;
+    } // Leaving this scope destroys the guard and releases its pin.
+
+    // The player is still alive. With its last pin released, erase succeeds.
+    return pool.erase(player) ? 0 : 1;
+}
 ```
 
 ## API reference
