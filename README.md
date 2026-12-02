@@ -53,6 +53,35 @@ int main() {
 }
 ```
 
+## Benchmark
+
+In one Windows Debug run, compaction packed 10,000 surviving objects into **40 slabs**, the minimum for this workload. It took **242.899 ms** and reduced process resident memory (RSS) by **10.949 MiB**. Looking up the survivors took **31.878% longer** after compaction in this run.
+
+The benchmark allocated 100,000 objects of 128 bytes each, then erased 90,000 using random seed 42. Each slab held 256 objects. The surviving payload totaled 1.221 MiB. The executable was built with `NDEBUG` undefined.
+
+### Memory after deletion and compaction
+
+| Metric | After deletion | After compaction |
+| --- | ---: | ---: |
+| Slabs | 391 | 40 |
+| Slab storage | 12.219 MiB | 1.250 MiB |
+| Occupied slots | 9.990% | 97.656% |
+| Process RSS | 22.738 MiB | 11.789 MiB |
+
+The pool moved 8,663 objects and released 351 slabs, reclaiming 11,501,568 bytes (10.969 MiB) of slab storage, an **89.770%** reduction. Process RSS fell **48.153%** over the same interval. For context, RSS was 6.086 MiB before allocation and 22.137 MiB immediately after allocation.
+
+### Operation timings
+
+| Operation | Total time | Million operations/s |
+| --- | ---: | ---: |
+| Allocate 100,000 objects | 453.806 ms | 0.220 |
+| Erase 90,000 objects | 67.744 ms | 1.329 |
+| Look up 10,000 survivors before compaction | 2.571 ms | 3.890 |
+| Compact (8,663 object moves) | 242.899 ms | 0.036 |
+| Look up the same survivors after compaction | 3.390 ms | 2.950 |
+
+The checksum was `496566869` both before and after compaction. The stable-handle, stale-handle, data-integrity, and move-budget checks all passed.
+
 ## API reference
 
 All types belong to the `compact` namespace. Include [compactpool/pool.hpp](compactpool/pool.hpp).
