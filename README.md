@@ -226,19 +226,21 @@ The first move takes G from slab 1 to a free slot in slab 0. Compare slot 2 in e
 ```mermaid
 block-beta
     columns 5
-    space h0["Slot 0"] h1["Slot 1"] h2["Slot 2"] h3["Slot 3"]
-    before["Before the move"]:5
+    before["Before the move"] h0["Slot 0"] h1["Slot 1"] h2["Slot 2"] h3["Slot 3"]
     dst0["Slab 0"] a0["A"] b0["B"] dest["free"] c0["free"]
     src0["Slab 1"] d0["free"] e0["free"] oldG["G"] f0["free"]
     space:5
     space:3 entryBefore["Entry 7<br/>slab 1, slot 2"] space
-    after["After the move"]:5
-    space:3 entryAfter["Entry 7<br/>slab 0, slot 2"] space
     space:5
+    after["After the move"] j0["Slot 0"] j1["Slot 1"] j2["Slot 2"] j3["Slot 3"]
     dst1["Slab 0"] a1["A"] b1["B"] newG["G"] c1["free"]
+    space:5
+    space:3 entryAfter["Entry 7<br/>slab 0, slot 2"] space
     src1["Slab 1"] d1["free"] e1["free"] vacated["free"] f1["free"]
     entryBefore --> oldG
     entryAfter --> newG
+    classDef heading fill:#334155,stroke:#334155,color:#ffffff,font-weight:bold
+    class before,after heading
     classDef survivor fill:#d7f0df,stroke:#39744b,color:#142e1e
     classDef hole fill:#fff3cf,stroke:#907327,color:#48380e
     class oldG,newG survivor
