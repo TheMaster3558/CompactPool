@@ -2,6 +2,13 @@
 
 CompactPool is a C++20 object pool for Windows and Linux. It stores objects in slabs with a client-selected capacity (256 object slots by default). Keep a handle for as long as you need to identify an object, and pin it when you need its address. After erasing objects, you can compact the pool to reclaim empty slabs while keeping surviving handles valid.
 
+## Table of contents
+
+- [Quick start](#quick-start)
+- [Benchmark](#benchmark)
+- [API reference](#api-reference)
+- [How CompactPool works](#how-compactpool-works)
+
 ## Quick start
 
 Use CMake’s built-in `FetchContent` module to fetch CompactPool from GitHub and build it alongside your application. Save this as `CMakeLists.txt`:
