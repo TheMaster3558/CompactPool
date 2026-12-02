@@ -55,138 +55,60 @@ int main() {
 
 ## API reference
 
-Include [compactpool/pool.hpp](compactpool/pool.hpp). All types below belong to the `compact` namespace.
+All types belong to the `compact` namespace. Include [compactpool/pool.hpp](compactpool/pool.hpp).
 
 ### `struct compact::Handle`
 
-A copyable identifier for a pool entry. Use a handle with the pool that created it. Independent pools can issue identical handles.
+A copyable identifier. Use each handle with the pool that created it. Independent pools can issue identical handles.
 
-<dl>
-  <dt><strong><code>uint32_t index</code></strong></dt>
-  <dd>
-    <p>Index of the entry within its pool.</p>
-  </dd>
-  <dt><strong><code>uint32_t generation</code></strong></dt>
-  <dd>
-    <p>Generation of the entry when the handle was issued. Erasing the object increments the entry’s generation, invalidating outstanding handles.</p>
-  </dd>
-</dl>
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `index` | `uint32_t` | Position in the pool’s entry table. |
+| `generation` | `uint32_t` | Generation when the handle was issued. Erasing the object increments the entry’s generation and invalidates its handles. |
 
 ### `class compact::Pool<T>`
 
-Owns objects of type `T` and destroys any remaining objects when the pool is destroyed. Keep the pool alive and at the same address while a pin guard exists.
+A pool owns its objects and destroys any that remain when the pool is destroyed. Keep the pool alive and at the same address while a pin guard exists.
 
-<dl>
-  <dt><strong><code>Pool()</code></strong></dt>
-  <dd>
-    <p>Creates an empty pool with 256 slots per slab.</p>
-  </dd>
-  <dt><strong><code>explicit Pool(uint32_t slabCapacity)</code></strong></dt>
-  <dd>
-    <p>Creates an empty pool with a fixed capacity for each slab.</p>
-    <dl>
-      <dt>Parameters</dt><dd><code>slabCapacity</code> — Number of object slots per slab.</dd>
-      <dt>Throws</dt><dd><code>std::invalid_argument</code> if <code>slabCapacity</code> is zero.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>uint32_t slabCapacity() const noexcept</code></strong></dt>
-  <dd>
-    <dl>
-      <dt>Returns</dt><dd>Number of object slots per slab in this pool.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>template&lt;typename... Args&gt; Handle create(Args&amp;&amp;... args)</code></strong></dt>
-  <dd>
-    <p>Constructs a <code>T</code> in place. If construction throws, the pool releases the slot and entry and propagates the exception.</p>
-    <dl>
-      <dt>Parameters</dt><dd><code>args</code> — Arguments forwarded to the constructor of <code>T</code>.</dd>
-      <dt>Returns</dt><dd>A handle to the new object.</dd>
-      <dt>Throws</dt><dd><code>std::invalid_argument</code> if <code>alignof(T)</code> does not divide the platform page size.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>bool valid(Handle h) const noexcept</code></strong></dt>
-  <dd>
-    <p>Checks the index, generation, and live state of the entry identified by <code>h</code>.</p>
-    <dl>
-      <dt>Returns</dt><dd><code>true</code> if all three checks succeed.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>Pinned&lt;T&gt; pin(Handle h)</code></strong></dt>
-  <dd>
-    <p>Pins the object identified by <code>h</code>. Multiple guards can pin the same object.</p>
-    <dl>
-      <dt>Returns</dt><dd>A guard that keeps the object at a stable address.</dd>
-      <dt>Throws</dt><dd><code>std::invalid_argument</code> if <code>h</code> is invalid or stale.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>bool erase(Handle h)</code></strong></dt>
-  <dd>
-    <p>Destroys the object identified by <code>h</code> and invalidates its handle on success.</p>
-    <dl>
-      <dt>Returns</dt><dd><code>true</code> on success, or <code>false</code> if the handle is invalid or the object has outstanding pins.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>void unpin(Handle h)</code></strong></dt>
-  <dd>
-    <p>Releases one pin on the object identified by <code>h</code>. Each guard calls this automatically on destruction. Manually releasing a guard’s pin causes a second release when the guard is destroyed. The pool does not check for a zero pin count.</p>
-    <dl>
-      <dt>Throws</dt><dd><code>std::invalid_argument</code> if <code>h</code> is invalid or stale.</dd>
-    </dl>
-  </dd>
-  <dt><strong><code>CompactResult compact(CompactOptions options = {})</code></strong></dt>
-  <dd>
-    <p>Moves unpinned objects from sparser slabs into more occupied slabs, then releases empty slabs. <code>T</code> must be nothrow move-constructible and nothrow destructible.</p>
-    <dl>
-      <dt>Parameters</dt><dd><code>options</code> — Move budget for this call. The default is 100 moves.</dd>
-      <dt>Returns</dt><dd>Move and storage-release counts for this call.</dd>
-    </dl>
-  </dd>
-</dl>
+| Constructor | Slots per slab |
+| --- | --- |
+| `Pool()` | 256 |
+| `explicit Pool(uint32_t slabCapacity)` | The requested capacity. Zero throws `std::invalid_argument`. |
+
+| Method | Returns | Behavior |
+| --- | --- | --- |
+| `slabCapacity() const noexcept` | `uint32_t` | Number of object slots in each slab. |
+| `create(Args&&... args)` | `Handle` | Forwards the arguments to construct a `T` in place. If the constructor throws, releases the slot and entry and propagates the exception. Slab allocation throws `std::invalid_argument` if `alignof(T)` does not divide the platform page size. |
+| `valid(Handle h) const noexcept` | `bool` | Returns `true` when the index identifies a live entry with a matching generation. |
+| `pin(Handle h)` | `Pinned<T>` | Returns a guard that keeps the object at a stable address. Multiple guards can pin the same object. An invalid or stale handle throws `std::invalid_argument`. |
+| `erase(Handle h)` | `bool` | Destroys the object, invalidates its handle, and returns `true`. Returns `false` if the handle is invalid or the object is pinned. |
+| `unpin(Handle h)` | `void` | Releases one pin. Guard destruction calls this automatically. Manually releasing a guard’s pin causes a double release, and the zero count is unchecked. An invalid or stale handle throws `std::invalid_argument`. |
+| `compact(CompactOptions options = {})` | `CompactResult` | Moves unpinned objects into denser slabs up to the move budget, then releases empty slabs. Requires nothrow move construction and destruction of `T`. |
 
 ### `class compact::Pinned<T>`
 
-A guard returned by `Pool<T>::pin`. While the guard owns its pin, the object’s address stays stable and erasure fails. Move construction transfers the pin. Copying and assignment are disabled. After the last guard is destroyed, pin the handle again before accessing the object.
+A guard keeps the object’s address stable and prevents erasure while it owns a pin. Move construction transfers the pin. Copying and assignment are disabled. Once the last guard is destroyed, pin the handle again before accessing the object.
 
-<dl>
-  <dt><strong><code>T&amp; operator*() const noexcept</code></strong></dt>
-  <dd>
-    <p>Returns a reference to the pinned object.</p>
-  </dd>
-  <dt><strong><code>T* operator-&gt;() const noexcept</code></strong></dt>
-  <dd>
-    <p>Returns a pointer to the pinned object for member access.</p>
-  </dd>
-</dl>
+| Operator | Returns | Usage |
+| --- | --- | --- |
+| `operator*() const noexcept` | `T&` | Use `*guard` to access the object by reference. |
+| `operator->() const noexcept` | `T*` | Use `guard->member` to access a member. |
 
 ### `struct compact::CompactOptions`
 
-Controls a single call to `Pool<T>::compact`.
-
-<dl>
-  <dt><strong><code>uint32_t maxMoves = 100</code></strong></dt>
-  <dd>
-    <p>Maximum number of object moves. Set to zero to release already-empty slabs without moving objects.</p>
-  </dd>
-</dl>
+| Field | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `maxMoves` | `uint32_t` | `100` | Maximum object moves per call. Pass zero to release already-empty slabs without moving objects. |
 
 ### `struct compact::CompactResult`
 
-Reports the work performed by a single call to `Pool<T>::compact`.
+Each field reports work performed by one call to `compact()`.
 
-<dl>
-  <dt><strong><code>uint32_t objectsMoved</code></strong></dt>
-  <dd>
-    <p>Number of objects relocated.</p>
-  </dd>
-  <dt><strong><code>uint32_t slabsReleased</code></strong></dt>
-  <dd>
-    <p>Number of empty slabs released.</p>
-  </dd>
-  <dt><strong><code>std::size_t bytesReleased</code></strong></dt>
-  <dd>
-    <p>Object-storage capacity released, calculated as <code>slabsReleased × slabCapacity() × sizeof(T)</code>. Excludes page rounding and allocator metadata.</p>
-  </dd>
-</dl>
+| Field | Type | Measurement |
+| --- | --- | --- |
+| `objectsMoved` | `uint32_t` | Objects relocated. |
+| `slabsReleased` | `uint32_t` | Empty slabs released. |
+| `bytesReleased` | `std::size_t` | Object-storage capacity released, calculated as `slabsReleased × slabCapacity() × sizeof(T)`. Excludes page rounding and allocator metadata. |
 
 ## How CompactPool works
 
