@@ -89,6 +89,18 @@ The pool moved 8,663 objects and released 351 slabs, reclaiming 11,501,568 bytes
 
 The checksum was `496566869` both before and after compaction. The stable-handle, stale-handle, data-integrity, and move-budget checks all passed.
 
+### CompactPool vs. std::pmr memory use
+
+With all 100,000 objects live, CompactPool used **2.86 MiB more** resident memory than the default `std::pmr::unsynchronized_pool_resource`. After 90,000 scattered deletions and a full CompactPool compaction pass, CompactPool used **7.71 MiB less** with the same 10,000 survivors.
+
+| Resident memory above baseline | CompactPool | std::pmr::unsynchronized_pool_resource |
+| --- | ---: | ---: |
+| After allocating 100,000 objects | 15.16 MiB | 12.30 MiB |
+| After erasing 90,000 objects | 15.54 MiB | 12.30 MiB |
+| After CompactPool compaction, with PMR survivors kept in place | 4.59 MiB | 12.30 MiB |
+
+Each value is the median of seven fresh Windows x64 processes per allocator, built with MinGW-w64 GCC 15.1.0 (`-O2 -DNDEBUG`). Each process sampled its working-set size after preparing the handle or pointer array and deletion order, then subtracted that baseline from each later sample. Both modes filled every 128-byte object, erased the first 90,000 indices from the same shuffled sequence (`std::mt19937`, seed 42), and verified every surviving payload after the final sample. CompactPool used 256 slots per slab. The PMR resource stayed alive because calling `release()` would invalidate the survivors.
+
 ## API reference
 
 All types belong to the `compact` namespace. Include [compactpool/pool.hpp](compactpool/pool.hpp).
