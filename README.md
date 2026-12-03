@@ -48,7 +48,7 @@ int main() {
     if (!pool.erase(enemy)) {
         return 1;
     }
-    (void)pool.compact({.maxMoves = 100});
+    pool.compact({.maxMoves = 100}); // Limit work per call; a game can compact again next frame.
 
     {
         auto entity = pool.pin(player);
@@ -135,6 +135,8 @@ A guard keeps the object’s address stable and prevents erasure while it owns a
 | Field | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `maxMoves` | `uint32_t` | `100` | Maximum object moves per call. Pass zero to release already-empty slabs without moving objects. |
+
+In a game, set `maxMoves` to cap compaction work in one frame, then call `compact()` again in later frames to continue gradually.
 
 ### `struct compact::CompactResult`
 
