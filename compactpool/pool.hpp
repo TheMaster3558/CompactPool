@@ -223,7 +223,7 @@ namespace compact {
             }
         }
 
-        [[nodiscard]] CompactResult compact(CompactOptions options = {}) {
+        CompactResult compact(CompactOptions options = {}) {
             static_assert(std::is_nothrow_move_constructible_v<T>,
                 "Compaction requires noexcept move construction");
 
